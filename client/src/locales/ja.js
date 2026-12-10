@@ -6,6 +6,7 @@ export default {
     orders: '注文',
     finance: '財務',
     demandForecast: '需要予測',
+    reports: 'レポート',
     restocking: '補充発注',
     companyName: '触媒コンポーネンツ',
     subtitle: '在庫管理システム'
@@ -81,6 +82,12 @@ export default {
     skus: 'SKU',
     searchPlaceholder: '品目名で検索...',
     clearSearch: '検索をクリア',
+    exportCsv: 'CSVエクスポート',
+    lowStockOnly: '在庫僅少のみ',
+    exportColumns: {
+      unitCostUsd: '単価 (USD)',
+      totalValueUsd: '総価値 (USD)'
+    },
     totalItems: '総品目数',
     totalValue: '総価値',
     lowStockItems: '在庫僅少品目',
@@ -99,6 +106,21 @@ export default {
       totalValue: '総価値',
       location: '場所',
       status: 'ステータス'
+    }
+  },
+
+  // Alerts
+  alerts: {
+    lowStock: {
+      title: '在庫僅少アラート ({count})',
+      ariaLabel: '在庫僅少アラート',
+      empty: 'すべての品目が再注文点を上回っています',
+      error: '在庫僅少アラートの読み込みに失敗しました',
+      onHand: '手持在庫',
+      reorderPoint: '再注文点',
+      shortfall: '{count}個不足',
+      viewAll: '他{count}件',
+      restock: '補充発注'
     }
   },
 
@@ -354,6 +376,43 @@ export default {
     english: 'English',
     japanese: '日本語',
     selectLanguage: '言語を選択'
+  },
+
+  // Reports
+  reports: {
+    title: 'パフォーマンスレポート',
+    description: '四半期ごとの業績指標と月次トレンドを表示',
+    loading: 'レポートを読み込み中...',
+    loadError: 'レポートの読み込みに失敗しました',
+    empty: '現在のフィルターに一致するレポートデータはありません。',
+    quarterLabel: '{year}年 第{quarter}四半期',
+    quarterly: {
+      title: '四半期パフォーマンス',
+      quarter: '四半期',
+      totalOrders: '総注文数',
+      totalRevenue: '総売上',
+      avgOrderValue: '平均注文額',
+      fulfillmentRate: '出荷達成率'
+    },
+    monthlyTrend: {
+      title: '月次売上トレンド',
+      chartLabel: '月次売上の棒グラフ'
+    },
+    monthOverMonth: {
+      title: '前月比分析',
+      month: '月',
+      orders: '注文数',
+      revenue: '売上',
+      change: '増減',
+      growthRate: '成長率',
+      notAvailable: 'N/A'
+    },
+    summary: {
+      totalRevenue: '総売上',
+      avgMonthlyRevenue: '月平均売上',
+      totalOrders: '総注文数',
+      bestQuarter: '最高業績の四半期'
+    }
   },
 
   // Common

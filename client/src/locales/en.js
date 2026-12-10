@@ -6,6 +6,7 @@ export default {
     orders: 'Orders',
     finance: 'Finance',
     demandForecast: 'Demand Forecast',
+    reports: 'Reports',
     restocking: 'Restocking',
     companyName: 'Catalyst Components',
     subtitle: 'Inventory Management System'
@@ -81,6 +82,12 @@ export default {
     skus: 'SKUs',
     searchPlaceholder: 'Search by item name...',
     clearSearch: 'Clear search',
+    exportCsv: 'Export CSV',
+    lowStockOnly: 'Low stock only',
+    exportColumns: {
+      unitCostUsd: 'Unit Cost (USD)',
+      totalValueUsd: 'Total Value (USD)'
+    },
     totalItems: 'Total Items',
     totalValue: 'Total Value',
     lowStockItems: 'Low Stock Items',
@@ -99,6 +106,21 @@ export default {
       totalValue: 'Total Value',
       location: 'Location',
       status: 'Status'
+    }
+  },
+
+  // Alerts
+  alerts: {
+    lowStock: {
+      title: 'Low stock alerts ({count})',
+      ariaLabel: 'Low stock alerts',
+      empty: 'All items are above their reorder points',
+      error: 'Failed to load low stock alerts',
+      onHand: 'On hand',
+      reorderPoint: 'Reorder point',
+      shortfall: 'Short by {count}',
+      viewAll: '+{count} more',
+      restock: 'Restock'
     }
   },
 
@@ -354,6 +376,43 @@ export default {
     english: 'English',
     japanese: 'Japanese',
     selectLanguage: 'Select Language'
+  },
+
+  // Reports
+  reports: {
+    title: 'Performance Reports',
+    description: 'View quarterly performance metrics and monthly trends',
+    loading: 'Loading reports...',
+    loadError: 'Failed to load reports',
+    empty: 'No report data matches the current filters.',
+    quarterLabel: 'Q{quarter} {year}',
+    quarterly: {
+      title: 'Quarterly Performance',
+      quarter: 'Quarter',
+      totalOrders: 'Total Orders',
+      totalRevenue: 'Total Revenue',
+      avgOrderValue: 'Avg Order Value',
+      fulfillmentRate: 'Fulfillment Rate'
+    },
+    monthlyTrend: {
+      title: 'Monthly Revenue Trend',
+      chartLabel: 'Bar chart of monthly revenue'
+    },
+    monthOverMonth: {
+      title: 'Month-over-Month Analysis',
+      month: 'Month',
+      orders: 'Orders',
+      revenue: 'Revenue',
+      change: 'Change',
+      growthRate: 'Growth Rate',
+      notAvailable: 'N/A'
+    },
+    summary: {
+      totalRevenue: 'Total Revenue',
+      avgMonthlyRevenue: 'Avg Monthly Revenue',
+      totalOrders: 'Total Orders',
+      bestQuarter: 'Best Performing Quarter'
+    }
   },
 
   // Common

@@ -1,6 +1,8 @@
 import math
+import re
 import threading
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
+
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from typing import List, Optional
@@ -73,6 +75,9 @@ class InventoryItem(BaseModel):
     location: str
     last_updated: str
 
+class LowStockAlert(InventoryItem):
+    shortfall: int
+
 class Order(BaseModel):
     id: str
     order_number: str
@@ -107,6 +112,8 @@ class BacklogItem(BaseModel):
     days_delayed: int
     priority: str
     has_purchase_order: Optional[bool] = False
+    # The dashboard keys its Create PO / View PO button off this id
+    purchase_order_id: Optional[str] = None
 
 class PurchaseOrder(BaseModel):
     id: str
@@ -126,6 +133,10 @@ class CreatePurchaseOrderRequest(BaseModel):
     unit_cost: float
     expected_delivery_date: str
     notes: Optional[str] = None
+
+# Guards the "one PO per backlog item" check and PO number generation: without it two
+# concurrent requests could both pass the check or receive the same PO number.
+purchase_order_lock = threading.Lock()
 
 class RestockingLineItem(BaseModel):
     item_sku: str
@@ -170,6 +181,21 @@ def get_inventory(
     """Get all inventory items with optional filtering"""
     return apply_filters(inventory_items, warehouse, category)
 
+@app.get("/api/alerts/low-stock", response_model=List[LowStockAlert])
+def get_low_stock_alerts(
+    warehouse: Optional[str] = None,
+    category: Optional[str] = None
+):
+    """Items at or below their reorder point, most depleted first"""
+    # "<=" matches the dashboard's low_stock_items count and the Inventory page's Low Stock badge,
+    # so the three never disagree about the same item.
+    low = [item for item in apply_filters(inventory_items, warehouse, category)
+           if item["quantity_on_hand"] <= item["reorder_point"]]
+    # Rank by how much of the reorder point is left, not by absolute units: 28/30 is far less urgent
+    # than 45/100 even though its raw shortfall is smaller.
+    low.sort(key=lambda i: (i["quantity_on_hand"] / i["reorder_point"] if i["reorder_point"] else 0, i["sku"]))
+    return [{**item, "shortfall": item["reorder_point"] - item["quantity_on_hand"]} for item in low]
+
 @app.get("/api/inventory/{item_id}", response_model=InventoryItem)
 def get_inventory_item(item_id: str):
     """Get a specific inventory item"""
@@ -211,10 +237,59 @@ def get_backlog():
     for item in backlog_items:
         item_dict = dict(item)
         # Check if this backlog item has a purchase order
-        has_po = any(po["backlog_item_id"] == item["id"] for po in purchase_orders)
-        item_dict["has_purchase_order"] = has_po
+        po = next((po for po in purchase_orders if po["backlog_item_id"] == item["id"]), None)
+        item_dict["has_purchase_order"] = po is not None
+        item_dict["purchase_order_id"] = po["id"] if po else None
         result.append(item_dict)
     return result
+
+@app.post("/api/purchase-orders", response_model=PurchaseOrder, status_code=201)
+def create_purchase_order(request: CreatePurchaseOrderRequest):
+    """Create a purchase order for a backlog item (one per item)"""
+    if not any(item["id"] == request.backlog_item_id for item in backlog_items):
+        raise HTTPException(status_code=404, detail=f"Backlog item {request.backlog_item_id} not found")
+
+    if not request.supplier_name.strip():
+        raise HTTPException(status_code=400, detail="Supplier name is required")
+
+    if request.quantity <= 0:
+        raise HTTPException(status_code=400, detail="Quantity must be greater than zero")
+
+    # Checked here rather than with Field(ge=0, allow_inf_nan=False): a Pydantic error for
+    # Infinity/NaN echoes the input and FastAPI then fails to serialise the 422 body (500).
+    if not math.isfinite(request.unit_cost) or request.unit_cost < 0:
+        raise HTTPException(status_code=400, detail="Unit cost must be a non-negative finite number")
+
+    try:
+        date.fromisoformat(request.expected_delivery_date)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Expected delivery date must be in YYYY-MM-DD format")
+
+    with purchase_order_lock:
+        if any(po["backlog_item_id"] == request.backlog_item_id for po in purchase_orders):
+            raise HTTPException(status_code=409, detail="A purchase order already exists for this backlog item")
+
+        po = {
+            "id": f"PO-{len(purchase_orders) + 1:04d}",
+            "backlog_item_id": request.backlog_item_id,
+            "supplier_name": request.supplier_name.strip(),
+            "quantity": request.quantity,
+            "unit_cost": request.unit_cost,
+            "expected_delivery_date": request.expected_delivery_date,
+            "status": "Pending",
+            "created_date": date.today().isoformat(),
+            "notes": request.notes,
+        }
+        purchase_orders.append(po)
+    return po
+
+@app.get("/api/purchase-orders/{backlog_item_id}", response_model=PurchaseOrder)
+def get_purchase_order_by_backlog_item(backlog_item_id: str):
+    """Get the purchase order raised for a backlog item"""
+    for po in purchase_orders:
+        if po["backlog_item_id"] == backlog_item_id:
+            return po
+    raise HTTPException(status_code=404, detail=f"No purchase order found for backlog item {backlog_item_id}")
 
 @app.get("/api/restocking-orders", response_model=List[RestockingOrder])
 def get_restocking_orders():
@@ -331,80 +406,93 @@ def get_recent_transactions():
     """Get recent transactions"""
     return recent_transactions
 
+def report_orders(warehouse: Optional[str], category: Optional[str], status: Optional[str],
+                  month: Optional[str]) -> list:
+    """Orders for the report endpoints, filtered exactly like the dashboard so every page
+    agrees on what the global filter bar means"""
+    filtered = apply_filters(orders, warehouse, category, status)
+    return filter_by_month(filtered, month)
+
+def order_month_key(order: dict) -> Optional[str]:
+    """YYYY-MM of an order, or None when the date is missing or malformed"""
+    key = (order.get('order_date') or '')[:7]
+    if re.fullmatch(r'\d{4}-\d{2}', key) and 1 <= int(key[5:]) <= 12:
+        return key
+    return None
+
+def quarter_of(month_key: str) -> str:
+    # Derived rather than looked up in QUARTER_MAP so orders outside 2025 are not silently
+    # dropped: the monthly endpoint keeps them, and both reports must describe the same orders
+    return f"Q{(int(month_key[5:]) - 1) // 3 + 1}-{month_key[:4]}"
+
 @app.get("/api/reports/quarterly")
-def get_quarterly_reports():
-    """Get quarterly performance reports"""
-    # Calculate quarterly statistics from orders
+def get_quarterly_reports(
+    warehouse: Optional[str] = None,
+    category: Optional[str] = None,
+    status: Optional[str] = None,
+    month: Optional[str] = None
+):
+    """Get quarterly performance reports with optional filtering"""
     quarters = {}
 
-    for order in orders:
-        order_date = order.get('order_date', '')
-        # Determine quarter
-        if '2025-01' in order_date or '2025-02' in order_date or '2025-03' in order_date:
-            quarter = 'Q1-2025'
-        elif '2025-04' in order_date or '2025-05' in order_date or '2025-06' in order_date:
-            quarter = 'Q2-2025'
-        elif '2025-07' in order_date or '2025-08' in order_date or '2025-09' in order_date:
-            quarter = 'Q3-2025'
-        elif '2025-10' in order_date or '2025-11' in order_date or '2025-12' in order_date:
-            quarter = 'Q4-2025'
-        else:
+    for order in report_orders(warehouse, category, status, month):
+        month_key = order_month_key(order)
+        if month_key is None:
             continue
 
-        if quarter not in quarters:
-            quarters[quarter] = {
-                'quarter': quarter,
-                'total_orders': 0,
-                'total_revenue': 0,
-                'delivered_orders': 0,
-                'avg_order_value': 0
-            }
-
-        quarters[quarter]['total_orders'] += 1
-        quarters[quarter]['total_revenue'] += order.get('total_value', 0)
+        quarter = quarter_of(month_key)
+        data = quarters.setdefault(quarter, {
+            'quarter': quarter,
+            'total_orders': 0,
+            'total_revenue': 0,
+            'delivered_orders': 0
+        })
+        data['total_orders'] += 1
+        data['total_revenue'] += order.get('total_value', 0)
         if order.get('status') == 'Delivered':
-            quarters[quarter]['delivered_orders'] += 1
+            data['delivered_orders'] += 1
 
-    # Calculate averages and fulfillment rate
     result = []
-    for q, data in quarters.items():
-        if data['total_orders'] > 0:
-            data['avg_order_value'] = round(data['total_revenue'] / data['total_orders'], 2)
-            data['fulfillment_rate'] = round((data['delivered_orders'] / data['total_orders']) * 100, 1)
+    for data in quarters.values():
+        # Rounded once at the end: summing floats leaves noise like 5233075.9399999995
+        data['avg_order_value'] = round(data['total_revenue'] / data['total_orders'], 2)
+        data['fulfillment_rate'] = round((data['delivered_orders'] / data['total_orders']) * 100, 1)
+        data['total_revenue'] = round(data['total_revenue'], 2)
         result.append(data)
 
-    # Sort by quarter
-    result.sort(key=lambda x: x['quarter'])
+    # Sort by (year, quarter): plain string order would put Q1-2026 before Q2-2025
+    result.sort(key=lambda x: (x['quarter'][3:], x['quarter'][:2]))
     return result
 
 @app.get("/api/reports/monthly-trends")
-def get_monthly_trends():
-    """Get month-over-month trends"""
+def get_monthly_trends(
+    warehouse: Optional[str] = None,
+    category: Optional[str] = None,
+    status: Optional[str] = None,
+    month: Optional[str] = None
+):
+    """Get month-over-month trends with optional filtering"""
     months = {}
 
-    for order in orders:
-        order_date = order.get('order_date', '')
-        if not order_date:
+    for order in report_orders(warehouse, category, status, month):
+        month_key = order_month_key(order)
+        if month_key is None:
             continue
 
-        # Extract month (format: YYYY-MM-DD)
-        month = order_date[:7]  # Gets YYYY-MM
-
-        if month not in months:
-            months[month] = {
-                'month': month,
-                'order_count': 0,
-                'revenue': 0,
-                'delivered_count': 0
-            }
-
-        months[month]['order_count'] += 1
-        months[month]['revenue'] += order.get('total_value', 0)
+        data = months.setdefault(month_key, {
+            'month': month_key,
+            'order_count': 0,
+            'revenue': 0,
+            'delivered_count': 0
+        })
+        data['order_count'] += 1
+        data['revenue'] += order.get('total_value', 0)
         if order.get('status') == 'Delivered':
-            months[month]['delivered_count'] += 1
+            data['delivered_count'] += 1
 
-    # Convert to list and sort
     result = list(months.values())
+    for data in result:
+        data['revenue'] = round(data['revenue'], 2)
     result.sort(key=lambda x: x['month'])
     return result
 
