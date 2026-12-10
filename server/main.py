@@ -75,6 +75,9 @@ class InventoryItem(BaseModel):
     location: str
     last_updated: str
 
+class LowStockAlert(InventoryItem):
+    shortfall: int
+
 class Order(BaseModel):
     id: str
     order_number: str
@@ -177,6 +180,21 @@ def get_inventory(
 ):
     """Get all inventory items with optional filtering"""
     return apply_filters(inventory_items, warehouse, category)
+
+@app.get("/api/alerts/low-stock", response_model=List[LowStockAlert])
+def get_low_stock_alerts(
+    warehouse: Optional[str] = None,
+    category: Optional[str] = None
+):
+    """Items at or below their reorder point, most depleted first"""
+    # "<=" matches the dashboard's low_stock_items count and the Inventory page's Low Stock badge,
+    # so the three never disagree about the same item.
+    low = [item for item in apply_filters(inventory_items, warehouse, category)
+           if item["quantity_on_hand"] <= item["reorder_point"]]
+    # Rank by how much of the reorder point is left, not by absolute units: 28/30 is far less urgent
+    # than 45/100 even though its raw shortfall is smaller.
+    low.sort(key=lambda i: (i["quantity_on_hand"] / i["reorder_point"] if i["reorder_point"] else 0, i["sku"]))
+    return [{**item, "shortfall": item["reorder_point"] - item["quantity_on_hand"]} for item in low]
 
 @app.get("/api/inventory/{item_id}", response_model=InventoryItem)
 def get_inventory_item(item_id: str):
