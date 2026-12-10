@@ -1,0 +1,23 @@
+{
+  "skill_name": "vue-optimize",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "the modal components in client/src/components all look pretty similar and i feel like we're copy pasting a lot. can you review them and tell me what could be shared and how you'd do it? don't change any code yet",
+      "expected_output": "A reuse-focused report: identifies the modal family (BacklogDetailModal, CostDetailModal, InventoryDetailModal, ProductDetailModal, ProfileDetailsModal, PurchaseOrderModal), proposes one shared base modal with a concrete props/slots/emits sketch, names real drift between copies (e.g. diverging .modal-container or .modal-overlay styles), mentions duplicated formatDate, says what would not be shared, and changes no files.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "Dashboard.vue is over 1200 lines and the dashboard page feels sluggish when i change the filters. look at client/src/views/Dashboard.vue and suggest performance optimizations, ranked by how much they'd help",
+      "expected_output": "A prioritised performance report for Dashboard.vue grounded in file:line evidence: component size and splitting, ref([]) arrays that could be shallowRef (only if not mutated in place), eager modal imports, heavy work or function calls in the template, filter-change reloads (check whether requests are sequential or can use Promise.all). Dismisses false positives explicitly. No invented numeric speedups.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "do an optimization review of the whole client/ frontend. what are the top things we should fix for performance and for code reuse? keep it short, i only want the stuff that actually matters",
+      "expected_output": "A short report (about 10 findings or fewer) mixing performance and reuse across the whole app: eager route imports in main.js, console.log calls in Reports.vue, the modal CSS family, duplicated helper functions (formatDate, translateCategory), index keys in v-for. Findings merged by theme, ranked, with a 'checked and left alone' list. Does not dump every scan result.",
+      "files": []
+    }
+  ]
+}
