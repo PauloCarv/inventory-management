@@ -83,6 +83,7 @@ export default {
     searchPlaceholder: '品目名で検索...',
     clearSearch: '検索をクリア',
     exportCsv: 'CSVエクスポート',
+    lowStockOnly: '在庫僅少のみ',
     exportColumns: {
       unitCostUsd: '単価 (USD)',
       totalValueUsd: '総価値 (USD)'
@@ -105,6 +106,21 @@ export default {
       totalValue: '総価値',
       location: '場所',
       status: 'ステータス'
+    }
+  },
+
+  // Alerts
+  alerts: {
+    lowStock: {
+      title: '在庫僅少アラート ({count})',
+      ariaLabel: '在庫僅少アラート',
+      empty: 'すべての品目が再注文点を上回っています',
+      error: '在庫僅少アラートの読み込みに失敗しました',
+      onHand: '手持在庫',
+      reorderPoint: '再注文点',
+      shortfall: '{count}個不足',
+      viewAll: '他{count}件',
+      restock: '補充発注'
     }
   },
 

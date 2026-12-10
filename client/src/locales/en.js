@@ -83,6 +83,7 @@ export default {
     searchPlaceholder: 'Search by item name...',
     clearSearch: 'Clear search',
     exportCsv: 'Export CSV',
+    lowStockOnly: 'Low stock only',
     exportColumns: {
       unitCostUsd: 'Unit Cost (USD)',
       totalValueUsd: 'Total Value (USD)'
@@ -105,6 +106,21 @@ export default {
       totalValue: 'Total Value',
       location: 'Location',
       status: 'Status'
+    }
+  },
+
+  // Alerts
+  alerts: {
+    lowStock: {
+      title: 'Low stock alerts ({count})',
+      ariaLabel: 'Low stock alerts',
+      empty: 'All items are above their reorder points',
+      error: 'Failed to load low stock alerts',
+      onHand: 'On hand',
+      reorderPoint: 'Reorder point',
+      shortfall: 'Short by {count}',
+      viewAll: '+{count} more',
+      restock: 'Restock'
     }
   },
 

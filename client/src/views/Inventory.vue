@@ -33,6 +33,10 @@
                 </svg>
               </button>
             </div>
+            <label class="low-stock-toggle">
+              <input v-model="lowStockOnly" type="checkbox" />
+              {{ t('inventory.lowStockOnly') }}
+            </label>
             <button
               type="button"
               class="export-btn"
@@ -120,6 +124,7 @@ export default {
     const error = ref(null)
     const items = ref([])
     const searchQuery = ref('')
+    const lowStockOnly = ref(false)
 
     // Modal state
     const showItemModal = ref(false)
@@ -152,6 +157,10 @@ export default {
         filtered = filtered.filter(item =>
           item.name.toLowerCase().includes(query)
         )
+      }
+
+      if (lowStockOnly.value) {
+        filtered = filtered.filter(item => getStockStatusKey(item) === 'lowStock')
       }
 
       // Sort by stock status: Low Stock first, then Adequate, then In Stock
@@ -243,6 +252,7 @@ export default {
       error,
       items,
       searchQuery,
+      lowStockOnly,
       filteredItems,
       getStockStatus,
       getStockStatusClass,
@@ -356,6 +366,22 @@ export default {
 .clear-search svg {
   width: 18px;
   height: 18px;
+}
+
+.low-stock-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #0f172a;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.low-stock-toggle input {
+  accent-color: #3b82f6;
+  cursor: pointer;
 }
 
 .export-btn {

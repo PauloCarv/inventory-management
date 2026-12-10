@@ -4,6 +4,8 @@
       <h2>{{ t('dashboard.title') }}</h2>
     </div>
 
+    <LowStockAlerts />
+
     <div v-if="loading" class="loading">{{ t('common.loading') }}</div>
     <div v-else-if="error" class="error">{{ error }}</div>
     <div v-else>
@@ -305,6 +307,7 @@ import { formatCurrency } from '../utils/currency'
 import ProductDetailModal from '../components/ProductDetailModal.vue'
 import BacklogDetailModal from '../components/BacklogDetailModal.vue'
 import PurchaseOrderModal from '../components/PurchaseOrderModal.vue'
+import LowStockAlerts from '../components/LowStockAlerts.vue'
 
 export default {
   name: 'Dashboard',
@@ -312,6 +315,7 @@ export default {
     ProductDetailModal,
     BacklogDetailModal,
     PurchaseOrderModal,
+    LowStockAlerts,
   },
   setup() {
     const { t, currentCurrency, translateProductName, translateWarehouse } = useI18n()
